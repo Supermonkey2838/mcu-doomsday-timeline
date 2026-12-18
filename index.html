@@ -5,6 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="description" content="Every MCU movie and series that leads into Avengers: Doomsday, in release or story order, with why each one matters and a watch checklist." />
   <meta name="theme-color" content="#060b16" />
+  <link rel="canonical" href="https://supermonkey2838.github.io/mcu-doomsday-timeline/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="MCU Watch Timeline" />
+  <meta property="og:title" content="MCU: Road to Avengers: Doomsday" />
+  <meta property="og:description" content="66 MCU movies and series in release or story order, why each one matters for Avengers: Doomsday, and a checklist of the must-watch titles." />
+  <meta property="og:url" content="https://supermonkey2838.github.io/mcu-doomsday-timeline/" />
+  <meta property="og:image" content="https://supermonkey2838.github.io/mcu-doomsday-timeline/images/og-card.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Road to Avengers: Doomsday, the MCU watch timeline" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="MCU: Road to Avengers: Doomsday" />
+  <meta name="twitter:description" content="66 MCU movies and series in release or story order, why each one matters for Avengers: Doomsday, and a checklist of the must-watch titles." />
+  <meta name="twitter:image" content="https://supermonkey2838.github.io/mcu-doomsday-timeline/images/og-card.jpg" />
   <title>MCU: Road to Avengers: Doomsday — Watch Timeline</title>
   <link rel="stylesheet" href="styles.css" />
   <link rel="preload" as="image" href="images/space_bg.jpg" />
@@ -51,7 +65,7 @@
     <div class="px-3 sm:px-4 pt-2.5 pb-2 flex flex-wrap items-center gap-x-3 gap-y-2">
       <div class="min-w-0 flex-1 basis-[220px]">
         <h1 class="text-base sm:text-lg font-bold leading-tight truncate">MCU: Road to <span class="text-[var(--primary)]">Avengers: Doomsday</span></h1>
-        <p class="text-xs text-[var(--muted-foreground)] truncate"><span id="visible-count-pill">66 titles</span> &bull; what to watch, and why it matters</p>
+        <p class="text-xs text-[var(--muted-foreground)] truncate"><span id="visible-count-pill">66 titles</span> &bull; <span id="release-note">what to watch, and why it matters</span></p>
       </div>
 
       <div class="flex items-center gap-2">
@@ -91,6 +105,8 @@
           <button data-order="release" class="order-btn">Release<span class="hidden sm:inline"> order</span></button>
           <button data-order="chrono" class="order-btn">Story<span class="hidden sm:inline"> order</span></button>
         </div>
+        <button id="btn-essentials-only" aria-pressed="false" title="Show only the titles that matter most for Doomsday" class="chip">★ Essentials<span class="hidden sm:inline"> only</span></button>
+        <button id="btn-spoilers" aria-pressed="false" title="Hide plot details for titles you haven't watched" class="chip"><span class="sm:hidden">No spoilers</span><span class="hidden sm:inline">Hide spoilers</span></button>
 
         <select id="filter-type" aria-label="Type" class="shrink-0 px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer">
           <option value="all">Movies &amp; series</option>
@@ -299,6 +315,8 @@
             Connect to Another...
           </button>
         </div>
+
+        <button id="ins-reveal" class="hidden w-full px-3 py-2 rounded-lg border border-dashed border-[var(--warning)] text-[var(--warning)] bg-[var(--background)] font-semibold cursor-pointer">Spoilers hidden &bull; Tap to reveal this title's details</button>
 
         <!-- Doomsday Impact Meter -->
         <div class="p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-1.5">
@@ -1078,6 +1096,7 @@
     }));
 
     function isNodeVisible(n) {
+      if (state.essentialsOnly && !n.essential) return false;
       if (state.type !== 'all' && n.type !== state.type) return false;
       if (state.faction !== 'all' && !n.factions.includes(state.faction)) return false;
       if (state.search) {
@@ -1090,7 +1109,7 @@
 
     function updateVisibleCount() {
       const vis = NODES.filter(isNodeVisible).length;
-      document.getElementById('visible-count-pill').textContent = vis === NODES.length ? `${NODES.length} titles` : `Showing ${vis} of ${NODES.length} titles`;
+      document.getElementById('visible-count-pill').textContent = vis === NODES.length ? `${NODES.length} titles` : `${vis} of ${NODES.length} titles`;
       refreshListView();
     }
 
@@ -1543,7 +1562,7 @@
         badge.style.background = accent;
         document.getElementById('tt-universe').textContent = hit.universe;
         document.getElementById('tt-title').textContent = `${hit.title} (${Math.floor(hit.release)})`;
-        document.getElementById('tt-summary').textContent = hit.doomsday;
+        document.getElementById('tt-summary').textContent = spoilerHidden(hit) ? 'Spoilers hidden. Click for details.' : hit.doomsday;
         document.getElementById('tt-hint').textContent = state.connectSourceId
           ? `Click to bridge with ${nodeMap.get(state.connectSourceId).title}`
           : 'Click: Dossier • Double-click: Trace 3D Path';
@@ -1622,8 +1641,10 @@
       document.getElementById('ins-impact-label').textContent = impactLabels[n.impact];
       const bar = document.getElementById('ins-impact-bar');
       bar.style.width = (n.impact * 20) + '%'; bar.style.background = n.impact >= 5 ? '#10b981' : accent;
-      document.getElementById('ins-doomsday-link').textContent = n.doomsday;
-      document.getElementById('ins-summary').textContent = n.summary;
+      const hideIt = spoilerHidden(n);
+      document.getElementById('ins-doomsday-link').textContent = hideIt ? 'Hidden to avoid spoilers.' : n.doomsday;
+      document.getElementById('ins-summary').textContent = hideIt ? 'Hidden to avoid spoilers.' : n.summary;
+      document.getElementById('ins-reveal').classList.toggle('hidden', !hideIt);
 
       const styleTrackBtn = (el, active, colorVar, label) => {
         el.textContent = label;
@@ -1664,6 +1685,7 @@
 
     function closeInspector() { state.selectedId = null; inspector.classList.add('hidden'); resizeCanvas(); }
     document.getElementById('ins-close').onclick = closeInspector;
+    document.getElementById('ins-reveal').onclick = () => { if (!state.selectedId) return; revealedSet.add(state.selectedId); openInspector(state.selectedId); refreshListView(); };
     document.getElementById('ins-trace-btn').onclick = () => { if (!state.selectedId) return; if (state.viewMode !== 'map') setViewMode('map'); traceToDoomsday(state.selectedId); flyToNode3D(state.selectedId, 560); };
     document.getElementById('ins-connect-btn').onclick = () => { if (state.selectedId) startConnectMode(state.selectedId); };
     document.getElementById('ins-watched-btn').onclick = () => {
@@ -1778,6 +1800,45 @@
       if (state.selectedId === id) openInspector(id);
     }
 
+    // ---- Viewer preferences: Essentials only + Hide spoilers (saved in this browser) ----
+    const PREFS_KEY = 'mcu_prefs_v1';
+    try { Object.assign(state, (({ essentialsOnly, hideSpoilers }) => ({ essentialsOnly: !!essentialsOnly, hideSpoilers: !!hideSpoilers }))(JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'))); } catch (_) {}
+    const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify({ essentialsOnly: state.essentialsOnly, hideSpoilers: state.hideSpoilers })); } catch (_) {} };
+    const revealedSet = new Set();
+    const spoilerHidden = n => state.hideSpoilers && n.id !== 'doomsday' && !watchedSet.has(n.id) && !revealedSet.has(n.id);
+    function whyItMatters(n, pClass) {
+      if (spoilerHidden(n)) return `<button class="spoil-reveal mt-1 w-full text-left px-3 py-2 rounded-lg border border-dashed border-[var(--border)] hover:border-[var(--warning)] text-sm text-[var(--muted-foreground)] cursor-pointer" data-id="${n.id}">Spoilers hidden &bull; <span class="text-[var(--warning)] font-semibold">Tap to show why it matters</span></button>`;
+      return `<p class="${pClass}"><span class="text-[var(--muted-foreground)]">Why it matters: </span>${esc(n.doomsday)}</p>`;
+    }
+    ['timeline-content', 'directory-content'].forEach(id => document.getElementById(id).addEventListener('click', e => {
+      const b = e.target.closest('.spoil-reveal'); if (!b) return;
+      revealedSet.add(b.dataset.id); refreshListView();
+    }));
+    const CHIP_ON  = 'chip shrink-0 px-2.5 py-1.5 rounded-lg border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer whitespace-nowrap';
+    const CHIP_OFF = 'chip shrink-0 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:border-[var(--primary)] cursor-pointer whitespace-nowrap';
+    function syncChips() {
+      [['btn-essentials-only', state.essentialsOnly], ['btn-spoilers', state.hideSpoilers]].forEach(([id, on]) => {
+        const b = document.getElementById(id); b.className = on ? CHIP_ON : CHIP_OFF; b.setAttribute('aria-pressed', String(on));
+      });
+    }
+    document.getElementById('btn-essentials-only').onclick = () => { state.essentialsOnly = !state.essentialsOnly; savePrefs(); syncChips(); updateVisibleCount(); };
+    document.getElementById('btn-spoilers').onclick = () => {
+      state.hideSpoilers = !state.hideSpoilers; revealedSet.clear(); savePrefs(); syncChips(); refreshListView();
+      if (state.selectedId) openInspector(state.selectedId);
+    };
+
+    // ---- Release-day awareness: Avengers: Doomsday opens in US theaters Dec 18, 2026 ----
+    const DOOMSDAY_RELEASE = new Date(2026, 11, 18);
+    function releaseInfo() {
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const days = Math.round((DOOMSDAY_RELEASE - today) / 86400000);
+      if (days > 1)  return { out: false, short: `${days} days until Doomsday`, tiny: `${days} days to go`, badge: 'The destination' };
+      if (days === 1) return { out: false, short: 'Doomsday opens tomorrow', tiny: 'Opens tomorrow', badge: 'Opens tomorrow' };
+      if (days === 0) return { out: true, short: 'Avengers: Doomsday opens in theaters today', tiny: 'In theaters today', badge: 'In theaters today' };
+      return { out: true, short: 'Avengers: Doomsday is in theaters now', tiny: 'In theaters now', badge: 'In theaters now' };
+    }
+    { const ri = releaseInfo(); document.getElementById('release-note').innerHTML = `<span class="sm:hidden">${ri.tiny}</span><span class="hidden sm:inline">${ri.short}</span>`; }
+
     // ---- Shareable progress: ?p=<hex bitmask of watched titles, in NODES order> ----
     let sharedProgress = null;
     function encodeProgress() {
@@ -1862,7 +1923,7 @@
       box.className = 'mb-6 p-4 rounded-2xl border border-[var(--border)] bg-[var(--card)]';
       box.innerHTML = `
         <div class="flex items-center justify-between gap-3 text-sm">
-          <span class="font-semibold">${done === total ? 'You’re ready for Doomsday!' : 'Your Doomsday prep'}</span>
+          <span class="font-semibold">${done === total ? (releaseInfo().out ? 'You’re ready — go see Doomsday!' : 'You’re ready for Doomsday!') : (releaseInfo().out ? 'Catch up on the road to Doomsday' : 'Your Doomsday prep')}</span>
           <span class="font-mono text-[var(--muted-foreground)]">${done} of ${total} essentials</span>
         </div>
         <div class="mt-2 h-2 rounded-full bg-[var(--background)] overflow-hidden"><div class="h-full rounded-full bg-[var(--success)]" style="width:${pct}%"></div></div>
@@ -1927,10 +1988,10 @@
                   <span class="font-semibold uppercase tracking-wide" style="color:${TYPE_COLOR[n.type]}">${TYPE_LABEL[n.type] || n.type}</span>
                   <span class="text-[var(--muted-foreground)]">${yr}</span>
                   ${n.essential && !isDoom ? '<span class="px-1.5 py-px rounded-full border border-[var(--warning)] text-[var(--warning)] font-semibold">★ Essential</span>' : ''}
-                  ${isDoom ? '<span class="px-1.5 py-px rounded-full border border-[var(--success)] text-[var(--success)] font-semibold">The destination</span>' : ''}
+                  ${isDoom ? `<span class="px-1.5 py-px rounded-full border border-[var(--success)] text-[var(--success)] font-semibold">${releaseInfo().badge}</span>` : ''}
                 </div>
                 <h3 class="text-base sm:text-lg font-bold leading-snug mt-0.5">${esc(prettyTitle(n))}</h3>
-                <p class="text-sm leading-relaxed mt-1 text-[var(--foreground)]"><span class="text-[var(--muted-foreground)]">Why it matters: </span>${esc(n.doomsday)}</p>
+                ${whyItMatters(n, 'text-sm leading-relaxed mt-1 text-[var(--foreground)]')}
                 <div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
                   ${isDoom ? '' : `<button class="tl-watch px-3 py-1.5 rounded-lg border font-semibold cursor-pointer ${isW ? 'border-[var(--success)] bg-[var(--success)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--success)]'}" aria-pressed="${isW}">${isW ? '✓ Watched' : 'Mark watched'}</button>`}
                   <button class="tl-details px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] font-semibold cursor-pointer">Details</button>
@@ -1975,7 +2036,7 @@
                 </div>
                 <h3 class="absolute bottom-2.5 left-3 right-3 text-lg font-bold leading-tight text-[var(--foreground)] line-clamp-2">${esc(prettyTitle(n))}</h3>
               </div>
-              <p class="p-3 text-sm text-[var(--muted-foreground)] leading-relaxed"><span class="text-[var(--foreground)]">Why it matters: </span>${esc(n.doomsday)}</p>
+              <div class="p-3">${whyItMatters(n, 'text-sm text-[var(--foreground)] leading-relaxed')}</div>
             </div>
             <div class="px-3 pb-3 flex items-center justify-between gap-2">
               <button class="dir-locate px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] font-semibold cursor-pointer">Details</button>
@@ -2106,6 +2167,8 @@
       else history.replaceState(null, '', location.pathname + location.hash);
       if (sharedProgress && location.hash.toLowerCase() !== '#timeline') history.replaceState(null, '', location.pathname + location.search + '#timeline');
     }
+    syncChips();
+    updateVisibleCount();
     setViewMode(viewFromHash());
   })();
   </script>
