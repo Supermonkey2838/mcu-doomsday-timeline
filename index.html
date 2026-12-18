@@ -355,7 +355,10 @@
           <span class="font-semibold">Watched:</span>
           <span id="modal-essential-pct" class="font-mono font-bold text-[var(--success)]">0 / 22</span>
         </div>
-        <button id="btn-reset-watched" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--error)] text-xs cursor-pointer">Reset All</button>
+        <div class="flex items-center gap-2">
+          <button id="btn-share-progress" class="px-2.5 py-1 rounded-lg border border-[var(--primary)] text-[var(--primary)] bg-[var(--card)] text-xs font-semibold cursor-pointer">Share my progress</button>
+          <button id="btn-reset-watched" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--error)] text-xs cursor-pointer">Reset all</button>
+        </div>
       </div>
       <div id="essentials-list" class="flex-1 overflow-y-auto p-3 space-y-1.5 text-xs"></div>
     </div>
@@ -1775,6 +1778,44 @@
       if (state.selectedId === id) openInspector(id);
     }
 
+    // ---- Shareable progress: ?p=<hex bitmask of watched titles, in NODES order> ----
+    let sharedProgress = null;
+    function encodeProgress() {
+      const bits = NODES.map(n => watchedSet.has(n.id) ? 1 : 0);
+      while (bits.length % 4) bits.push(0);
+      let hex = '';
+      for (let i = 0; i < bits.length; i += 4) hex += ((bits[i] << 3) | (bits[i+1] << 2) | (bits[i+2] << 1) | bits[i+3]).toString(16);
+      return hex.replace(/0+$/, '') || '0';
+    }
+    function decodeProgress(hex) {
+      if (!/^[0-9a-f]{1,32}$/i.test(hex)) return null;
+      const ids = new Set();
+      [...hex].forEach((ch, ci) => { const v = parseInt(ch, 16); for (let b = 0; b < 4; b++) if (v & (8 >> b)) { const n = NODES[ci * 4 + b]; if (n) ids.add(n.id); } });
+      return ids;
+    }
+    function clearShareParam() {
+      sharedProgress = null;
+      history.replaceState(null, '', location.pathname + location.hash);
+      refreshListView();
+    }
+    function flashButton(btn, text) {
+      if (!btn) return;
+      const old = btn.textContent; btn.textContent = text; btn.disabled = true;
+      setTimeout(() => { btn.textContent = old; btn.disabled = false; }, 1800);
+    }
+    function shareProgress(btn) {
+      const url = location.origin + location.pathname + '?p=' + encodeProgress() + '#timeline';
+      const done = essentialsNodes.filter(n => watchedSet.has(n.id)).length;
+      const text = `I've watched ${done} of ${essentialsNodes.length} essential titles before Avengers: Doomsday.`;
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+        navigator.share({ title: 'My road to Avengers: Doomsday', text, url }).catch(() => {});
+      } else if (navigator.clipboard) {
+        navigator.clipboard.writeText(url).then(() => flashButton(btn, 'Link copied!'), () => window.prompt('Copy this link:', url));
+      } else {
+        window.prompt('Copy this link:', url);
+      }
+    }
+
     function timelineGroups(list) {
       const key = state.order === 'chrono' ? 'chrono' : 'release';
       const sorted = [...list].sort((a, b) => a[key] - b[key]);
@@ -1802,6 +1843,21 @@
       const done = essentialsNodes.filter(n => watchedSet.has(n.id)).length;
       const next = sortedVisible.find(n => n.essential && n.id !== 'doomsday' && !watchedSet.has(n.id));
       const pct = Math.round(done / total * 100);
+      if (sharedProgress) {
+        const shDone = essentialsNodes.filter(n => sharedProgress.has(n.id)).length;
+        const sh = document.createElement('div');
+        sh.className = 'mb-4 p-4 rounded-2xl border border-[var(--primary)] bg-[var(--card)] text-sm';
+        sh.innerHTML = `
+          <div class="font-semibold">Someone shared their checklist with you</div>
+          <p class="text-[var(--muted-foreground)] mt-1">They've watched ${shDone} of ${total} essentials (${sharedProgress.size} ${sharedProgress.size === 1 ? 'title' : 'titles'} in all). Use their checklist, or keep your own?</p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button class="sh-use px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer">Use their checklist</button>
+            <button class="sh-keep px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] font-semibold cursor-pointer">Keep mine</button>
+          </div>`;
+        sh.querySelector('.sh-use').onclick = () => { watchedSet.clear(); sharedProgress.forEach(id => watchedSet.add(id)); sharedProgress = null; saveTracking(); clearShareParam(); };
+        sh.querySelector('.sh-keep').onclick = clearShareParam;
+        container.appendChild(sh);
+      }
       const box = document.createElement('div');
       box.className = 'mb-6 p-4 rounded-2xl border border-[var(--border)] bg-[var(--card)]';
       box.innerHTML = `
@@ -1819,7 +1875,11 @@
           </div>
           <button class="up-jump shrink-0 px-3 py-1.5 rounded-lg border border-[var(--primary)] text-[var(--primary)] text-sm font-semibold hover:bg-[var(--primary)] hover:text-[var(--primary-foreground)] cursor-pointer">Jump to it</button>
         </div>` : ''}
-        <p class="mt-3 text-xs text-[var(--muted-foreground)]">★ Essential titles are the ones that matter most for Doomsday. Your checks are saved in this browser.</p>`;
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <p class="text-xs text-[var(--muted-foreground)] flex-1 min-w-[200px]">★ Essential titles matter most for Doomsday. Your checks are saved in this browser.</p>
+          <button class="up-share shrink-0 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-sm font-semibold cursor-pointer">Share my progress</button>
+        </div>`;
+      box.querySelector('.up-share').onclick = e => shareProgress(e.currentTarget);
       if (next) box.querySelector('.up-jump').onclick = () => {
         const el = document.getElementById('tl-' + next.id);
         if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('ring-2', 'ring-[var(--primary)]'); setTimeout(() => el.classList.remove('ring-2', 'ring-[var(--primary)]'), 1800); }
@@ -1897,7 +1957,7 @@
         const items = visible.filter(n => n.phase === ph).sort((a, b) => a.release - b.release);
         if (!items.length) return;
         const sec = document.createElement('div');
-        sec.innerHTML = `<div class="flex items-center justify-between pb-2 mb-3 border-b border-[var(--border)]"><h2 class="text-base font-bold">${label(ph)}</h2><span class="text-xs font-mono text-[var(--muted-foreground)]">${items.length} titles</span></div>`;
+        sec.innerHTML = `<div class="flex items-center justify-between pb-2 mb-3 border-b border-[var(--border)]"><h2 class="text-base font-bold flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full" style="background:${PHASE_COLOR[ph]}"></span>${label(ph)}</h2><span class="text-xs font-mono text-[var(--muted-foreground)]">${items.length} titles</span></div>`;
         const grid = document.createElement('div'); grid.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5';
         items.forEach(n => {
           const isW = watchedSet.has(n.id);
@@ -1905,14 +1965,17 @@
           card.className = 'rounded-xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] overflow-hidden flex flex-col justify-between text-xs shadow-sm transition-colors';
           card.innerHTML = `
             <div>
-              <div class="relative h-28 w-full bg-[var(--background)] overflow-hidden">
-                <img src="${ART_FILES[getArtKey(n)]}" alt="" class="w-full h-full object-cover" />
-                <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent"></div>
-                <span class="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-black/65 font-mono font-bold" style="color:${n.type==='movie'?'#f59e0b':'#38bdf8'}">${n.type.toUpperCase()} &bull; ${Math.floor(n.release)}</span>
-                <span class="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-black/65 font-mono text-white/85">${n.universe}</span>
-                <h3 class="absolute bottom-2 left-3 right-3 text-base font-bold text-white drop-shadow truncate">${n.essential ? '★ ' : ''}${prettyTitle(n)}</h3>
+              <div class="relative h-28 w-full overflow-hidden border-b border-[var(--border)]" style="background:linear-gradient(135deg, ${PHASE_COLOR[n.phase]}66 0%, ${PHASE_COLOR[n.phase]}1a 55%, transparent 100%), var(--card)">
+                <span aria-hidden="true" class="absolute -bottom-2 right-2 text-6xl font-black leading-none select-none" style="color:${PHASE_COLOR[n.phase]};opacity:.1">${Math.floor(n.release)}</span>
+                <div class="absolute top-2.5 left-3 right-3 flex items-center gap-2 text-xs">
+                  <span class="font-semibold uppercase tracking-wide" style="color:${TYPE_COLOR[n.type]}">${TYPE_LABEL[n.type] || n.type}</span>
+                  <span class="text-[var(--muted-foreground)]">${Math.floor(n.release)}</span>
+                  ${n.essential && n.id !== 'doomsday' ? '<span class="px-1.5 py-px rounded-full border border-[var(--warning)] text-[var(--warning)] font-semibold">★ Essential</span>' : ''}
+                  <span class="ml-auto font-mono text-[var(--muted-foreground)] truncate">${esc(n.universe)}</span>
+                </div>
+                <h3 class="absolute bottom-2.5 left-3 right-3 text-lg font-bold leading-tight text-[var(--foreground)] line-clamp-2">${esc(prettyTitle(n))}</h3>
               </div>
-              <p class="p-3 text-sm text-[var(--muted-foreground)] leading-relaxed">${n.doomsday}</p>
+              <p class="p-3 text-sm text-[var(--muted-foreground)] leading-relaxed"><span class="text-[var(--foreground)]">Why it matters: </span>${esc(n.doomsday)}</p>
             </div>
             <div class="px-3 pb-3 flex items-center justify-between gap-2">
               <button class="dir-locate px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] font-semibold cursor-pointer">Details</button>
@@ -2024,6 +2087,7 @@
     document.getElementById('btn-essentials').onclick = () => { renderEssentialsModal(); modal.classList.remove('hidden'); };
     document.getElementById('modal-close').onclick = () => modal.classList.add('hidden');
     modal.addEventListener('click', e => { if (e.target === modal) modal.classList.add('hidden'); });
+    document.getElementById('btn-share-progress').onclick = e => shareProgress(e.currentTarget);
     document.getElementById('btn-reset-watched').onclick = () => { watchedSet.clear(); progressSet.clear(); favoriteSet.clear(); saveTracking(); renderEssentialsModal(); };
 
     window.addEventListener('keydown', e => {
@@ -2034,6 +2098,14 @@
       else if (state.viewMode === 'map' && e.key.toLowerCase() === 'i') toggleIncursion();
     });
 
+    const pParam = new URLSearchParams(location.search).get('p');
+    if (pParam) {
+      const ids = decodeProgress(pParam);
+      const same = ids && ids.size === watchedSet.size && [...ids].every(id => watchedSet.has(id));
+      if (ids && !same) sharedProgress = ids;
+      else history.replaceState(null, '', location.pathname + location.hash);
+      if (sharedProgress && location.hash.toLowerCase() !== '#timeline') history.replaceState(null, '', location.pathname + location.search + '#timeline');
+    }
     setViewMode(viewFromHash());
   })();
   </script>
